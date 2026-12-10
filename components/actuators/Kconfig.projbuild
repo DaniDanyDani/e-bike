@@ -1,0 +1,50 @@
+menu "E-Bike - Atuadores (pinagem provisoria)"
+
+    config BIKE_GPIO_RELE_CARREGADOR
+        int "GPIO do rele do carregador (KY-019)"
+        range 0 33
+        default 23
+        help
+            Faixa 0..33 de proposito: GPIO 34-39 sao SOMENTE ENTRADA no ESP32
+            e nao podem comandar um rele. Evite 0, 2, 5, 12, 15 (strapping) e
+            6-11 (flash).
+
+    config BIKE_RELE_ATIVO_ALTO
+        bool "Rele aciona com nivel logico alto"
+        default y
+        help
+            Muitos modulos de rele sao ativo-BAIXO (ligam com 0 V). Se o seu
+            ligar quando o programa manda "desligar", desmarque esta opcao.
+
+    config BIKE_GPIO_MOTOR_PWM
+        int "GPIO do PWM do motor simulado (KY-016, canal verde)"
+        range 0 33
+        default 22
+
+    config BIKE_MOTOR_PWM_FREQ_HZ
+        int "Frequencia do PWM do motor (Hz)"
+        range 100 40000
+        default 5000
+        help
+            5 kHz: sem cintilar no LED. Em um motor real, use acima de 20 kHz
+            (fora da audicao humana) respeitando o driver de potencia.
+
+    config BIKE_GPIO_ALERTA
+        int "GPIO do alerta local (KY-012, buzzer ativo)"
+        range 0 33
+        default 21
+
+endmenu
+
+menu "E-Bike - Atuadores (opcoes extras)"
+
+    config BIKE_MOTOR_PWM_INVERTIDO
+        bool "Inverter a saida do PWM do motor (LED ativo-baixo, anodo comum)"
+        default n
+        help
+            Marque se o LED acende com o pino em nivel BAIXO (anodo comum).
+            Com isso duty 0 = apagado e duty 100 = brilho maximo, como num
+            motor real. Nao muda a logica do firmware, so a polaridade
+            eletrica da saida.
+
+endmenu
