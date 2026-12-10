@@ -1,80 +1,265 @@
-menu "E-Bike - Tasks (parametros fisicos)"
+# ============================================================================
+# Kconfig.projbuild do componente tasks
+#
+# Opções exibidas pelo "idf.py menuconfig" e gravadas no sdkconfig do projeto
+# que inclui este componente (firmware da raiz e test_apps do tasks). O
+# ESP-IDF lê este arquivo automaticamente por estar na raiz do componente;
+# não é preciso listá-lo no CMakeLists.txt.
+#
+# Organização (CLAUDE.md, seção 5.7): menu "E-Bike: Tasks", com um submenu
+# por função: "Roda" (cálculo da velocidade pela Task Roda) e "Assistencia"
+# (rampas, limite de velocidade e proteção térmica da Task Assistência). Os
+# dois menus anteriores ("parametros fisicos" e "intertravamentos") foram
+# fundidos nesses submenus. Em cada submenu: temporização, depois
+# calibração. Prioridades, pilhas, períodos e tamanhos de fila não são
+# configuráveis: ficam em include/tasks_config.h. Prompts e textos de ajuda
+# em ASCII.
+#
+# Após alterar este arquivo, apagar o sdkconfig dos projetos afetados para
+# que novos valores padrão sejam aplicados.
+# ============================================================================
+menu "E-Bike: Tasks"
 
-    config BIKE_RODA_CIRCUNFERENCIA_MM
-        int "Circunferencia da roda (mm)"
-        range 500 3000
-        default 2100
-        help
-            Distancia percorrida em UMA volta. 2100 mm e tipico de roda 700c.
-            Meca na bancada: marque o pneu, role a roda uma volta e meça.
+    menu "Roda"
 
-    config BIKE_RODA_PULSOS_POR_VOLTA
-        int "Pulsos do Hall por volta (numero de imas)"
-        range 1 32
-        default 1
+        comment "Task Roda: converte os pulsos do Hall em velocidade (km/h) a cada 500 ms"
 
-    config BIKE_RODA_JANELA_AMOSTRAS
-        int "Amostras na janela movel da velocidade"
-        range 1 16
-        default 4
-        help
-            Com periodo de 500 ms, 4 amostras = 2 s. Mais amostras = leitura
-            mais suave e mais lenta para reagir. 1 = sem media.
+        config BIKE_RODA_JANELA_AMOSTRAS
+            int "Coletas na janela movel da velocidade (amostras)"
+            range 1 16
+            default 4
+            help
+                Finalidade: numero de coletas consecutivas da Task Roda que
+                compoem a janela movel da velocidade. A velocidade publicada
+                e a soma dos pulsos da janela dividida pela soma dos
+                intervalos (roda_janela_velocidade_kmh).
+                Valores: 1 a 16 coletas (RODA_JANELA_MAX); 1 equivale a
+                nenhuma media. Com o periodo de 500 ms (RODA_PERIODO_MS), a
+                janela cobre cerca de N x 500 ms.
+                Padrao: 4 (cerca de 2 s), decisao de projeto entre
+                estabilidade da leitura e rapidez de resposta.
+                Ajuste: aumentar se a velocidade oscilar em movimento
+                constante; reduzir se a resposta a aceleracao e a parada
+                for lenta.
+                Efeito: janela longa atrasa a queda da velocidade a zero
+                apos a parada, o que atrasa o desligamento do carregador e
+                a liberacao do limite de velocidade da assistencia. Valor
+                acima de 16 impede a compilacao (_Static_assert em
+                task_roda.c).
+                Relacao: teste "sem novos pulsos a velocidade volta a zero
+                depois da janela" (test_task_roda.c).
 
-endmenu
+        config BIKE_RODA_CIRCUNFERENCIA_MM
+            int "Circunferencia da roda (mm)"
+            range 500 3000
+            default 2100
+            help
+                Finalidade: distancia percorrida pela roda em uma volta
+                completa, usada na conversao de pulsos do Hall em velocidade
+                (roda_velocidade_kmh).
+                Valores: 500 a 3000 mm.
+                Padrao: 2100 mm, valor tipico de roda 700c (decisao de
+                projeto).
+                Ajuste: marcar um ponto no pneu, rolar a roda uma volta
+                completa sobre o solo e medir a distancia percorrida.
+                Efeito: erro proporcional na velocidade publicada, na
+                telemetria, no limite de velocidade da assistencia e na
+                velocidade minima para acionar o carregador (5 km/h,
+                VELOCIDADE_MIN_REGEN_KMH).
+                Relacao: BIKE_RODA_PULSOS_POR_VOLTA; BIKE_ASSIST_VEL_LIMITE_KMH;
+                exibida no log de inicio da Task Roda.
 
-menu "E-Bike - Assistencia (intertravamentos)"
+        config BIKE_RODA_PULSOS_POR_VOLTA
+            int "Imas da roda lidos pelo Hall (pulsos por volta)"
+            range 1 32
+            default 1
+            help
+                Finalidade: numero de pulsos do sensor Hall em uma volta da
+                roda, igual ao numero de imas fixados na roda.
+                Valores: 1 a 32 pulsos por volta.
+                Padrao: 1 (um ima), decisao de projeto.
+                Ajuste: igualar ao numero de imas instalados.
+                Efeito: valor diferente do numero real de imas multiplica a
+                velocidade calculada pela razao entre o numero real e o
+                configurado.
+                Relacao: BIKE_RODA_CIRCUNFERENCIA_MM; BIKE_HALL_DEBOUNCE_MS
+                (componente sensors): a janela anti-ressalto do Hall limita a
+                taxa de pulsos aceitos, de modo que mais imas por volta
+                reduzem a velocidade maxima mensuravel.
 
-    config BIKE_ASSIST_DUTY_ALVO_PCT
-        int "Duty do motor com a assistencia ativa (%)"
-        range 1 100
-        default 60
+    endmenu
 
-    config BIKE_ASSIST_PASSO_SUBIDA_PCT
-        int "Rampa de subida (% por ciclo de 50 ms)"
-        range 1 100
-        default 5
-        help
-            5 % por ciclo = de 0 a 60 % em ~0,6 s. Suaviza a corrente de partida.
+    menu "Assistencia"
 
-    config BIKE_ASSIST_PASSO_DESCIDA_PCT
-        int "Rampa de descida ao soltar o botao (% por ciclo de 50 ms)"
-        range 1 100
-        default 10
-        help
-            Cortes de seguranca (freio, inclinacao, temperatura) NAO usam rampa.
+        comment "Task Assistencia: comanda o motor (PWM) e aplica os intertravamentos de seguranca"
 
-    config BIKE_ASSIST_VEL_LIMITE_KMH
-        int "Velocidade acima da qual a assistencia e reduzida (km/h)"
-        range 5 60
-        default 25
-        help
-            Valor tipico; o correto depende da norma do seu pais ou do enunciado.
+        config BIKE_ASSIST_PASSO_SUBIDA_PCT
+            int "Passo de subida da rampa do motor (% por ciclo)"
+            range 1 100
+            default 5
+            help
+                Finalidade: incremento maximo do duty do motor a cada ciclo
+                de controle de 50 ms (ASSIST_PERIODO_MS) quando o alvo e
+                maior que o duty atual (rampa de subida,
+                actuators_rampa_proximo_passo).
+                Valores: 1 a 100 % por ciclo; 100 leva ao alvo em um unico
+                ciclo (sem rampa).
+                Padrao: 5 % por ciclo: de 0 a 60 % em 12 ciclos (cerca de
+                0,6 s). Decisao de projeto: suaviza a corrente de partida.
+                Ajuste: reduzir para partida mais suave; aumentar para
+                resposta mais rapida.
+                Efeito: passo alto produz partida brusca; passo baixo
+                retarda a chegada ao alvo.
+                Relacao: BIKE_ASSIST_DUTY_ALVO_PCT; teste "apertar o botao
+                sobe o motor em RAMPA (nao salta ao alvo)"
+                (test_task_assistencia.c).
 
-    config BIKE_ASSIST_VEL_HISTERESE_KMH
-        int "Histerese do limite de velocidade (km/h)"
-        range 1 10
-        default 2
+        config BIKE_ASSIST_PASSO_DESCIDA_PCT
+            int "Passo de descida da rampa do motor (% por ciclo)"
+            range 1 100
+            default 10
+            help
+                Finalidade: decremento maximo do duty do motor a cada ciclo
+                de controle de 50 ms quando o alvo e menor que o duty atual.
+                Aplica-se as reducoes em rampa: botao solto (regra 10) e
+                velocidade acima do limite (regra 8). Os cortes de
+                seguranca (regras 1 a 7: estado indisponivel, freio,
+                inclinacao, carregador, temperatura alta, temperatura
+                invalida e rearme) levam o motor a 0 % imediatamente, sem
+                rampa.
+                Valores: 1 a 100 % por ciclo; 100 leva ao alvo em um unico
+                ciclo.
+                Padrao: 10 % por ciclo: de 60 % a 0 em 6 ciclos (cerca de
+                0,3 s), decisao de projeto.
+                Ajuste: reduzir para desaceleracao mais suave.
+                Efeito: passo baixo prolonga a assistencia apos soltar o
+                botao ou ao ultrapassar o limite de velocidade.
+                Relacao: testes "soltar o botao desce o motor em RAMPA ate
+                zero" e "velocidade acima do limite reduz a assistencia em
+                RAMPA ate zero" (test_task_assistencia.c).
 
-    config BIKE_TEMP_PROTECAO
-        bool "Protecao termica ativa"
-        default y
-        help
-            Com ela ligada, o motor so funciona com a temperatura lida e abaixo
-            do limite. DESLIGUE na bancada se o termistor nao estiver ligado:
-            sem sensor, o motor ficaria bloqueado (comportamento seguro).
+        config BIKE_ASSIST_DUTY_ALVO_PCT
+            int "Duty do motor com a assistencia ativa (%)"
+            range 1 100
+            default 60
+            help
+                Finalidade: ciclo de trabalho (duty) do PWM do motor
+                simulado alcancado, em rampa, enquanto o botao de
+                assistencia esta pressionado e nenhuma regra de bloqueio
+                atua (regra 9).
+                Valores: 1 a 100 %.
+                Padrao: 60 %, decisao de projeto.
+                Ajuste: alterar conforme o nivel de assistencia desejado.
+                Efeito: com o LED simulando o motor, altera apenas o
+                brilho; em hardware real, determinaria o torque de
+                assistencia.
+                Relacao: BIKE_ASSIST_PASSO_SUBIDA_PCT (tempo para atingir o
+                alvo); teste "manter o botao leva o motor ao alvo e publica
+                no bike_state" (test_task_assistencia.c).
 
-    config BIKE_TEMP_LIMITE_C
-        int "Temperatura que corta o motor (graus C)"
-        range 30 120
-        default 70
+        config BIKE_ASSIST_VEL_LIMITE_KMH
+            int "Limite de velocidade da assistencia (km/h)"
+            range 5 60
+            default 25
+            help
+                Finalidade: velocidade a partir da qual (maior ou igual) a
+                assistencia e reduzida em rampa ate 0 % (regra 8). Uma
+                velocidade invalida (NaN) tambem bloqueia.
+                Valores: 5 a 60 km/h.
+                Padrao: 25 km/h, limite usual de assistencia em bicicletas
+                eletricas; o valor aplicavel depende da regulamentacao
+                vigente.
+                Ajuste: igualar ao limite da regulamentacao aplicavel.
+                Efeito: valor acima do permitido mantem a assistencia em
+                velocidades nao autorizadas; valor baixo demais reduz a
+                assistencia em uso normal.
+                Relacao: BIKE_ASSIST_VEL_HISTERESE_KMH; BIKE_RODA_* (exatidao
+                da velocidade medida); testes "regra 8" (test_task_assistencia.c).
 
-    config BIKE_TEMP_RETOMADA_C
-        int "Temperatura abaixo da qual o motor pode voltar (graus C)"
-        range 20 110
-        default 60
-        help
-            Deve ser MENOR que o limite (histerese): evita o motor ligar e
-            desligar em volta do limite.
+        config BIKE_ASSIST_VEL_HISTERESE_KMH
+            int "Histerese do limite de velocidade da assistencia (km/h)"
+            range 1 10
+            default 2
+            help
+                Finalidade: apos o bloqueio por velocidade, a assistencia so
+                volta quando a velocidade cai a (limite - histerese) ou
+                menos; entre esse valor e o limite, o bloqueio e mantido.
+                Valores: 1 a 10 km/h.
+                Padrao: 2 km/h (com o limite padrao, retorno a 23 km/h),
+                decisao de projeto.
+                Ajuste: aumentar se a assistencia alternar entre ligada e
+                reduzida em torno do limite.
+                Efeito: valor baixo produz alternancia em torno do limite;
+                valor maior que BIKE_ASSIST_VEL_LIMITE_KMH torna o limite
+                de retorno negativo, e a assistencia nao volta apos o
+                primeiro bloqueio por velocidade (nao ha verificacao em
+                tempo de compilacao).
+                Relacao: BIKE_ASSIST_VEL_LIMITE_KMH; teste "regra 8: em
+                (limite - histerese) a assistencia volta".
+
+        config BIKE_TEMP_PROTECAO
+            bool "Protecao termica da assistencia"
+            default y
+            help
+                Finalidade: habilita as regras de protecao termica da
+                Task Assistencia: regra 5 (temperatura no limite ou acima
+                corta o motor e liga o alerta, com histerese) e regra 6
+                (sensor sem leitura valida corta o motor e liga o alerta).
+                A leitura e considerada invalida apos 3 falhas
+                consecutivas (ASSIST_TEMP_FALHAS_MAX, cerca de 3 s).
+                Valores: marcado = protecao ativa; desmarcado = as regras 5
+                e 6 sao ignoradas (a temperatura continua lida e publicada
+                no bike_state).
+                Padrao: marcado (comportamento seguro).
+                Ajuste: desmarcar somente quando nao houver sensor de
+                temperatura ligado; com a protecao ativa e sem sensor, a
+                regra 6 mantem o motor bloqueado.
+                Efeito: desmarcada em operacao real, o motor deixa de ser
+                protegido contra sobreaquecimento.
+                Relacao: ASSIST_PROTECAO_TERMICA (task_assistencia.h);
+                mensagem "e-bike: pronta" de main.c; BIKE_TEMP_LIMITE_C,
+                BIKE_TEMP_RETOMADA_C; os testes da Task Assistencia que
+                dependem da protecao sao ignorados quando desmarcada.
+
+        config BIKE_TEMP_LIMITE_C
+            int "Temperatura de corte do motor (graus C)"
+            range 30 120
+            default 70
+            help
+                Finalidade: temperatura a partir da qual (maior ou igual) o
+                motor e cortado e o alerta e ligado (regra 5).
+                Valores: 30 a 120 graus C.
+                Padrao: 70 graus C, decisao de projeto.
+                Ajuste: adotar a temperatura maxima admissivel do motor ou
+                da bateria (datasheet).
+                Efeito: valor alto demais permite sobreaquecimento; valor
+                baixo demais bloqueia a assistencia em uso normal. Deve ser
+                maior que BIKE_TEMP_RETOMADA_C; caso contrario, a
+                compilacao falha (_Static_assert em task_assistencia.c).
+                Relacao: BIKE_TEMP_PROTECAO; BIKE_TEMP_RETOMADA_C; testes
+                "regra 5" (test_task_assistencia.c).
+
+        config BIKE_TEMP_RETOMADA_C
+            int "Temperatura de retomada do motor (graus C)"
+            range 20 110
+            default 60
+            help
+                Finalidade: temperatura abaixo da qual (menor ou igual) o
+                bloqueio termico e liberado. Entre esta temperatura e o
+                limite, o estado anterior e mantido (histerese). Liberado o
+                bloqueio, o motor so volta apos soltar e pressionar o botao
+                novamente (rearme, regra 7).
+                Valores: 20 a 110 graus C.
+                Padrao: 60 graus C (10 graus C abaixo do limite padrao),
+                decisao de projeto.
+                Ajuste: manter uma diferenca em relacao ao limite que
+                exceda a oscilacao da leitura de temperatura.
+                Efeito: valor proximo demais do limite produz cortes
+                alternados; valor maior ou igual a BIKE_TEMP_LIMITE_C
+                impede a compilacao.
+                Relacao: BIKE_TEMP_LIMITE_C; teste "regra 5: na temperatura
+                de retomada o bloqueio termico cai".
+
+    endmenu
 
 endmenu
