@@ -1,19 +1,23 @@
 # ============================================================================
-# CMakeLists.txt do "main" do app de teste.
+# CMakeLists.txt do componente "main" do app de teste.
 #
-# SRC_DIRS "."      : compila todo .c da pasta. Para testes isso é aceitável
-#                     (a doc recomenda), pois queremos que novos test_*.c
-#                     entrem sem editar este arquivo.
-# PRIV_INCLUDE_DIRS : "../../private_include" é o header de acesso a testes
-#                     do bike_state (relativo a ESTA pasta main/).
-# PRIV_REQUIRES     : unity (framework) e bike_state (alvo do teste).
+# SRC_DIRS "."      : compila todo .c da pasta. Em apps de teste a prática é
+#                     aceitável (e recomendada pela documentação do ESP-IDF),
+#                     pois novos test_*.c entram no build sem editar este
+#                     arquivo.
+# PRIV_INCLUDE_DIRS : "../../private_include" contém o cabeçalho de ponto de
+#                     teste do bike_state (caminho relativo a esta pasta main/).
+# PRIV_REQUIRES     : unity (framework de teste), bike_state (componente sob
+#                     teste), freertos e esp_timer (usados diretamente pelos
+#                     testes).
 #
-# WHOLE_ARCHIVE  <<< A ARMADILHA MAIS COMUM DE TESTES UNITÁRIOS NO ESP-IDF >>>
-#   TEST_CASE registra cada teste por meio de um "construtor" estático: ninguém
-#   chama as funções de teste diretamente. O linker, ao montar a biblioteca
-#   estática, descarta arquivos que nenhum outro código referencia. Resultado
-#   sem WHOLE_ARCHIVE: o build passa, o menu aparece VAZIO e você acha que o
-#   Unity está quebrado. WHOLE_ARCHIVE manda o linker manter tudo.
+# WHOLE_ARCHIVE (requisito para o registro dos testes)
+#   TEST_CASE registra cada teste por meio de um construtor estático: nenhum
+#   código chama as funções de teste diretamente. Ao montar a biblioteca
+#   estática, o *linker* descarta os objetos que nenhum outro código
+#   referencia. Sem WHOLE_ARCHIVE o build conclui com sucesso, mas o menu do
+#   Unity aparece vazio, o que pode ser confundido com defeito do framework.
+#   WHOLE_ARCHIVE instrui o *linker* a manter todos os objetos.
 # ============================================================================
 idf_component_register(
     SRC_DIRS "."

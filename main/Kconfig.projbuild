@@ -1,12 +1,53 @@
-menu "E-Bike - Aplicacao"
+# ============================================================================
+# Kconfig.projbuild do componente main (aplicação)
+#
+# Opções exibidas pelo "idf.py menuconfig" e gravadas no sdkconfig do
+# firmware da raiz. Os test_apps dos componentes não incluem o main e, por
+# isso, não exibem estas opções. O ESP-IDF lê este arquivo automaticamente
+# por estar na raiz do componente; não é preciso listá-lo no CMakeLists.txt.
+#
+# Organização (CLAUDE.md, seção 5.7): menu "E-Bike: Aplicacao", com o
+# submenu "Diagnostico" (relatório periódico impresso por app_main). Prompts
+# e textos de ajuda em ASCII.
+#
+# Após alterar este arquivo, apagar o sdkconfig da raiz para que novos
+# valores padrão sejam aplicados.
+# ============================================================================
+menu "E-Bike: Aplicacao"
 
-    config BIKE_DIAGNOSTICO_PERIODO_S
-        int "Periodo do relatorio de diagnostico (s); 0 desliga"
-        range 0 3600
-        default 10
-        help
-            A cada N segundos o app_main imprime as estatisticas de cada task
-            (atrasos, descartes, falhas) e a pilha livre. 0 = app_main retorna
-            logo depois de iniciar as tasks.
+    menu "Diagnostico"
+
+        comment "Relatorio periodico de diagnostico impresso pelo app_main"
+
+        config BIKE_DIAGNOSTICO_PERIODO_S
+            int "Periodo do relatorio de diagnostico (s)"
+            range 0 3600
+            default 10
+            help
+                Finalidade: intervalo entre dois relatorios de diagnostico
+                (bloco "diag" no console). Cada relatorio tem seis linhas:
+                uma por task (Freio, Roda, Inclinacao, Assistencia,
+                Telemetria), com ciclos, atrasos, descartes, falhas e pilha
+                livre, e uma linha com eventos perdidos nas ISRs
+                (isr_perdidos), heap livre e heap minimo.
+                Valores: 0 a 3600 s. 0 desliga o diagnostico: o app_main
+                registra "diagnostico desligado; app_main retorna" e
+                retorna logo depois de iniciar as tasks, que continuam em
+                execucao. Acima de 0, o app_main permanece bloqueado entre
+                relatorios (vTaskDelay de N x 1000 ms).
+                Padrao: 10 s, decisao de projeto: frequente o bastante para
+                acompanhar a bancada e espacado o bastante para nao
+                encobrir a linha de telemetria (uma por segundo).
+                Ajuste: reduzir durante a depuracao de atrasos ou descartes;
+                aumentar ou zerar em operacao normal.
+                Efeito: valor pequeno ocupa o console e intercala muitas
+                linhas com a telemetria; 0 remove a observacao do heap e
+                das estatisticas das tasks.
+                Relacao: app_main e imprimir_diagnostico (main.c); funcoes
+                task_*_stats_obter, task_*_stack_livre_bytes e
+                sensors_eventos_perdidos_obter. Nenhum teste automatizado
+                depende desta opcao.
+
+    endmenu
 
 endmenu

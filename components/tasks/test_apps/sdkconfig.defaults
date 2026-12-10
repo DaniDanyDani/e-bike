@@ -1,3 +1,5 @@
-# Só para o app de teste: o menu do Unity lê a UART por polling e
-# monopoliza a CPU 0, então a IDLE0 não alimenta o watchdog.
+# Exclusivo do app de teste: o menu do Unity lê a UART por consulta periódica
+# (*polling*) e monopoliza a CPU 0, de modo que a task IDLE0 não alimenta o
+# *task watchdog*. Sem esta opção, o watchdog dispararia durante a espera por
+# comandos no menu.
 CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0=n
