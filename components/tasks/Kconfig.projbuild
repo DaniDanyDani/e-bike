@@ -1,0 +1,80 @@
+menu "E-Bike - Tasks (parametros fisicos)"
+
+    config BIKE_RODA_CIRCUNFERENCIA_MM
+        int "Circunferencia da roda (mm)"
+        range 500 3000
+        default 2100
+        help
+            Distancia percorrida em UMA volta. 2100 mm e tipico de roda 700c.
+            Meca na bancada: marque o pneu, role a roda uma volta e meça.
+
+    config BIKE_RODA_PULSOS_POR_VOLTA
+        int "Pulsos do Hall por volta (numero de imas)"
+        range 1 32
+        default 1
+
+    config BIKE_RODA_JANELA_AMOSTRAS
+        int "Amostras na janela movel da velocidade"
+        range 1 16
+        default 4
+        help
+            Com periodo de 500 ms, 4 amostras = 2 s. Mais amostras = leitura
+            mais suave e mais lenta para reagir. 1 = sem media.
+
+endmenu
+
+menu "E-Bike - Assistencia (intertravamentos)"
+
+    config BIKE_ASSIST_DUTY_ALVO_PCT
+        int "Duty do motor com a assistencia ativa (%)"
+        range 1 100
+        default 60
+
+    config BIKE_ASSIST_PASSO_SUBIDA_PCT
+        int "Rampa de subida (% por ciclo de 50 ms)"
+        range 1 100
+        default 5
+        help
+            5 % por ciclo = de 0 a 60 % em ~0,6 s. Suaviza a corrente de partida.
+
+    config BIKE_ASSIST_PASSO_DESCIDA_PCT
+        int "Rampa de descida ao soltar o botao (% por ciclo de 50 ms)"
+        range 1 100
+        default 10
+        help
+            Cortes de seguranca (freio, inclinacao, temperatura) NAO usam rampa.
+
+    config BIKE_ASSIST_VEL_LIMITE_KMH
+        int "Velocidade acima da qual a assistencia e reduzida (km/h)"
+        range 5 60
+        default 25
+        help
+            Valor tipico; o correto depende da norma do seu pais ou do enunciado.
+
+    config BIKE_ASSIST_VEL_HISTERESE_KMH
+        int "Histerese do limite de velocidade (km/h)"
+        range 1 10
+        default 2
+
+    config BIKE_TEMP_PROTECAO
+        bool "Protecao termica ativa"
+        default y
+        help
+            Com ela ligada, o motor so funciona com a temperatura lida e abaixo
+            do limite. DESLIGUE na bancada se o termistor nao estiver ligado:
+            sem sensor, o motor ficaria bloqueado (comportamento seguro).
+
+    config BIKE_TEMP_LIMITE_C
+        int "Temperatura que corta o motor (graus C)"
+        range 30 120
+        default 70
+
+    config BIKE_TEMP_RETOMADA_C
+        int "Temperatura abaixo da qual o motor pode voltar (graus C)"
+        range 20 110
+        default 60
+        help
+            Deve ser MENOR que o limite (histerese): evita o motor ligar e
+            desligar em volta do limite.
+
+endmenu
