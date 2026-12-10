@@ -1,0 +1,12 @@
+menu "E-Bike - Aplicacao"
+
+    config BIKE_DIAGNOSTICO_PERIODO_S
+        int "Periodo do relatorio de diagnostico (s); 0 desliga"
+        range 0 3600
+        default 10
+        help
+            A cada N segundos o app_main imprime as estatisticas de cada task
+            (atrasos, descartes, falhas) e a pilha livre. 0 = app_main retorna
+            logo depois de iniciar as tasks.
+
+endmenu
