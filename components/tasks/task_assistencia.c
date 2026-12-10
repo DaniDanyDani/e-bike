@@ -34,7 +34,7 @@
  *  |                      |                         | `amostrar_temperatura`,        | carregador, velocidade)         | bike_state, timeout de 20 ms   |
  *  |                      |                         | `avaliar`, saída da task       |                                 |                                |
  *  | motor (PWM) e alerta | atuadores (actuators)   | `avaliar`, saída da task,      | `avaliar` (duty real)           | dono único (este módulo);      |
- *  |                      |                         | `task_assistencia_start`       |                                 | mutex interno do actuators     |
+ *  |                      |                         | `task_assistencia_start`       |                                 | `portMUX` interno do actuators |
  *  | `s_stats`            | `task_assistencia_      | `stat_inc`, `task_assistencia` | `task_assistencia_stats_obter`  | seção crítica `s_mux`          |
  *  |                      | stats_t`                | (task); `start` (zera)         |                                 | (`portMUX`)                    |
  *  | `s_rodando`,         | `bool` static           | `task_assistencia_start`,      | `parar_solicitado` (task),      | seção crítica `s_mux`          |
@@ -63,8 +63,8 @@
  *  RESTRIÇÕES DE EXECUÇÃO
  *    - As funções da API não podem ser chamadas de ISR.
  *    - Nenhum outro módulo do firmware deve comandar o motor ou o alerta.
- *    - Os cortes de segurança não usam rampa; apenas as reduções das regras
- *      8 e 10 usam rampa.
+ *    - Os cortes das regras 1 a 7 não usam rampa; as regras 8 a 10 usam
+ *      rampa (subida na regra 9; descida nas regras 8 e 10).
  * ============================================================================
  */
 

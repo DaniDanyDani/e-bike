@@ -42,8 +42,8 @@
  *  |                      |                       | criar a task)                  |                                 | existir                        |
  *  | `s_sem_fim`          | semáforo binário      | `task_freio` (`give` ao sair)  | `task_freio_stop` (`take`);     | primitiva do FreeRTOS          |
  *  |                      | estático              |                                | `task_freio_start` (esvazia)    |                                |
- *  | relé do carregador   | atuador (actuators)   | `avaliar` (dono único)         | `avaliar`                       | dono único; mutex interno do   |
- *  |                      |                       |                                |                                 | actuators                      |
+ *  | relé do carregador   | atuador (actuators)   | `avaliar` (dono único)         | `avaliar`                       | dono único; `portMUX` interno  |
+ *  |                      |                       |                                |                                 | do actuators                   |
  *  +----------------------+-----------------------+--------------------------------+---------------------------------+--------------------------------+
  *
  *  INTERFACE COM OS DEMAIS MÓDULOS
