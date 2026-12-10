@@ -1,0 +1,175 @@
+menu "E-Bike - Sensores (pinagem e constantes provisorias)"
+
+    config BIKE_GPIO_INCLINACAO
+        int "GPIO do sensor de inclinacao (KY-020)"
+        range 0 39
+        default 33
+        help
+            Evite 0, 2, 5, 12, 15 (strapping) e 6-11 (flash). GPIO 34-39 sao
+            so entrada e NAO tem pull-up interno.
+
+    config BIKE_INCLINACAO_ATIVO_ALTO
+        bool "Inclinacao = nivel logico alto"
+        default y
+        help
+            Desmarque se, com o sensor na posicao normal, o teste de bancada
+            "LAB: em repouso a inclinacao deve ser false" falhar.
+
+    config BIKE_INCLINACAO_PULLUP_INTERNO
+        bool "Habilitar pull-up interno no pino da inclinacao"
+        default n
+        help
+            O modulo KY-020 costuma ter resistor proprio. Habilite so se o
+            sinal ficar flutuando. Nao funciona em GPIO 34-39.
+
+    config BIKE_INCLINACAO_AMOSTRAS_CONFIRMACAO
+        int "Leituras iguais consecutivas para confirmar mudanca (debounce)"
+        range 1 20
+        default 3
+        help
+            Com leitura a cada 200 ms, 3 amostras = 600 ms para confirmar.
+            A esfera do KY-020 quica: valores maiores filtram mais, mas
+            atrasam a deteccao.
+
+    config BIKE_GPIO_NTC_ADC
+        int "GPIO do termistor NTC (saida analogica, KY-013 ou KY-028)"
+        range 32 39
+        default 34
+        help
+            Faixa 32..39 = pinos do ADC1. NAO use pinos do ADC2 (4, 12-15,
+            25-27): conflitam com o Wi-Fi.
+
+    config BIKE_NTC_VCC_MV
+        int "Tensao de alimentacao do divisor (mV)"
+        range 3000 3600
+        default 3300
+        help
+            Meça o pino 3V3 com multimetro e coloque aqui o valor real.
+
+    config BIKE_NTC_R_FIXO_OHMS
+        int "Resistor fixo do divisor (ohms)"
+        range 100 1000000
+        default 10000
+
+    config BIKE_NTC_R0_OHMS
+        int "Resistencia do NTC a T0 (ohms)"
+        range 100 1000000
+        default 10000
+
+    config BIKE_NTC_T0_C
+        int "Temperatura de referencia T0 do NTC (graus C)"
+        range 0 50
+        default 25
+
+    config BIKE_NTC_BETA
+        int "Constante Beta do NTC (kelvin)"
+        range 1000 10000
+        default 3950
+
+    config BIKE_NTC_NO_LADO_ALTO
+        bool "NTC entre VCC e a saida (resistor fixo para o GND)"
+        default y
+        help
+            Se a leitura de temperatura CAI quando voce aquece o sensor,
+            desmarque esta opcao (o NTC esta no lado baixo).
+
+    config BIKE_NTC_AMOSTRAS
+        int "Amostras do ADC por leitura (media)"
+        range 1 64
+        default 16
+
+    config BIKE_NTC_OFFSET_DECI_C
+        int "Correcao de calibracao (decimos de grau C)"
+        range -200 200
+        default 0
+        help
+            Ex.: o sensor marca 26.0 e o termometro de referencia 25.0 ->
+            coloque -10.
+
+    config BIKE_GPIO_FREIO
+        int "GPIO do freio (KY-004, interrupcao)"
+        range 0 39
+        default 27
+        help
+            Evite 0, 2, 5, 12, 15 e 6-11. Evite interrupcao em GPIO36/39
+            quando usar o ADC (erratum do ESP32).
+
+    config BIKE_FREIO_ATIVO_ALTO
+        bool "Freio acionado = nivel logico alto"
+        default y
+        help
+            Se o teste LAB "freio em repouso" falhar, inverta.
+
+    config BIKE_FREIO_PULLUP_INTERNO
+        bool "Pull-up interno no pino do freio"
+        default n
+
+    config BIKE_FREIO_DEBOUNCE_MS
+        int "Janela anti-ruido do freio (ms)"
+        range 1 200
+        default 20
+        help
+            Chaves mecanicas quicam de 5 a 20 ms. Eventos dentro desta janela,
+            apos um aceito, sao descartados pela ISR.
+
+    config BIKE_GPIO_BOTAO_ASSIST
+        int "GPIO do botao de assistencia (KY-004, interrupcao)"
+        range 0 39
+        default 25
+
+    config BIKE_BOTAO_ATIVO_ALTO
+        bool "Botao pressionado = nivel logico alto"
+        default y
+
+    config BIKE_BOTAO_PULLUP_INTERNO
+        bool "Pull-up interno no pino do botao"
+        default n
+
+    config BIKE_BOTAO_DEBOUNCE_MS
+        int "Janela anti-ruido do botao (ms)"
+        range 1 200
+        default 20
+
+    config BIKE_GPIO_HALL
+        int "GPIO do sensor Hall (KY-003, interrupcao)"
+        range 0 39
+        default 26
+
+    config BIKE_HALL_BORDA_DESCIDA
+        bool "Contar a borda de DESCIDA (ima chegando)"
+        default y
+        help
+            O sensor A3144 do KY-003 tem saida em coletor aberto, ativo em
+            nivel baixo na presenca do ima. Desmarque para contar a subida.
+
+    config BIKE_HALL_PULLUP_INTERNO
+        bool "Pull-up interno no pino do Hall"
+        default n
+        help
+            O KY-003 costuma ter resistor de pull-up proprio.
+
+    config BIKE_HALL_DEBOUNCE_MS
+        int "Janela anti-ruido do Hall (ms)"
+        range 1 100
+        default 10
+        help
+            A 60 km/h com roda de 2,1 m sao ~8 pulsos/s (periodo ~126 ms).
+            Regra: a janela deve ser bem menor que o menor periodo real,
+            senao a ISR descarta pulsos verdadeiros.
+
+endmenu
+
+menu "E-Bike - Tipo do sensor de temperatura"
+
+    choice BIKE_TEMP_SENSOR
+        prompt "Sensor de temperatura ligado ao GPIO do ADC"
+        default BIKE_TEMP_SENSOR_NTC
+
+        config BIKE_TEMP_SENSOR_NTC
+            bool "Termistor NTC (KY-013 / KY-028)"
+
+        config BIKE_TEMP_SENSOR_LM35
+            bool "LM35 (10 mV por grau C, alimentado com 5 V)"
+    endchoice
+
+endmenu
