@@ -1,50 +1,158 @@
-menu "E-Bike - Atuadores (pinagem provisoria)"
+# ============================================================================
+# Kconfig.projbuild do componente actuators
+#
+# Opções exibidas pelo "idf.py menuconfig" e gravadas no sdkconfig do projeto
+# que inclui este componente (firmware da raiz, test_apps do actuators e do
+# tasks). O ESP-IDF lê este arquivo automaticamente por estar na raiz do
+# componente; não é preciso listá-lo no CMakeLists.txt.
+#
+# Organização (CLAUDE.md, seção 5.7): menu "E-Bike: Atuadores", com um
+# submenu por elemento físico (relé, motor, alerta). Em cada submenu: pino,
+# polaridade, temporização. Prompts e textos de ajuda em ASCII.
+#
+# Após alterar este arquivo, apagar o sdkconfig dos projetos afetados para
+# que novos valores padrão sejam aplicados.
+# ============================================================================
+menu "E-Bike: Atuadores"
 
-    config BIKE_GPIO_RELE_CARREGADOR
-        int "GPIO do rele do carregador (KY-019)"
-        range 0 33
-        default 23
-        help
-            Faixa 0..33 de proposito: GPIO 34-39 sao SOMENTE ENTRADA no ESP32
-            e nao podem comandar um rele. Evite 0, 2, 5, 12, 15 (strapping) e
-            6-11 (flash).
+    menu "Rele do carregador"
 
-    config BIKE_RELE_ATIVO_ALTO
-        bool "Rele aciona com nivel logico alto"
-        default y
-        help
-            Muitos modulos de rele sao ativo-BAIXO (ligam com 0 V). Se o seu
-            ligar quando o programa manda "desligar", desmarque esta opcao.
+        comment "Rele KY-019: simula o carregador da frenagem regenerativa"
 
-    config BIKE_GPIO_MOTOR_PWM
-        int "GPIO do PWM do motor simulado (KY-016, canal verde)"
-        range 0 33
-        default 22
+        config BIKE_GPIO_RELE_CARREGADOR
+            int "GPIO do rele do carregador (KY-019)"
+            range 0 33
+            default 23
+            help
+                Finalidade: pino de saida que comanda o rele do carregador
+                regenerativo.
+                Valores: GPIO 0 a 33. Os GPIO 34 a 39 do ESP32 sao somente
+                entrada e por isso ficam fora da faixa. Devem ser evitados os
+                pinos de strapping (0, 2, 5, 12, 15), os da flash (6 a 11) e
+                os do console (1 e 3).
+                Padrao: 23, decisao de projeto (pino de saida que nao e de
+                strapping, da flash nem do console).
+                Ajuste: alterar quando o rele for ligado a outro pino.
+                Efeito: pino coincidente com outro atuador ou sensor impede a
+                compilacao (_Static_assert em actuators.c e main.c); pino de
+                strapping ou da flash pode impedir a partida da placa.
+                Relacao: BIKE_GPIO_MOTOR_PWM, BIKE_GPIO_ALERTA e os pinos dos
+                sensores (verificacao de repeticao); BIKE_RELE_ATIVO_ALTO.
 
-    config BIKE_MOTOR_PWM_FREQ_HZ
-        int "Frequencia do PWM do motor (Hz)"
-        range 100 40000
-        default 5000
-        help
-            5 kHz: sem cintilar no LED. Em um motor real, use acima de 20 kHz
-            (fora da audicao humana) respeitando o driver de potencia.
+        config BIKE_RELE_ATIVO_ALTO
+            bool "Rele do carregador ativo em nivel alto (KY-019)"
+            default y
+            help
+                Finalidade: polaridade eletrica do rele do carregador.
+                Valores: marcado = o rele fecha com nivel alto (3,3 V);
+                desmarcado = o rele fecha com nivel baixo (0 V, modulo
+                ativo-baixo).
+                Padrao: marcado (modulo ativo-alto). O modulo validado em
+                bancada e ativo-baixo e exige desmarcar a opcao.
+                Ajuste: com o firmware em execucao e o freio solto, o rele
+                deve permanecer aberto; se fechar, inverter esta opcao.
+                Efeito: valor incorreto inverte todos os comandos do rele.
+                Na partida, o estado seguro (carregador desligado) passa a
+                fechar o rele, e a leitura de estado do carregador fica
+                invertida.
+                Relacao: ACTUATORS_RELE_ATIVO_ALTO (actuators.h),
+                actuators_nivel_rele. Os testes [hw] do actuators usam a
+                polaridade configurada e, por isso, nao detectam um valor
+                incorreto.
 
-    config BIKE_GPIO_ALERTA
-        int "GPIO do alerta local (KY-012, buzzer ativo)"
-        range 0 33
-        default 21
+    endmenu
 
-endmenu
+    menu "Motor simulado (PWM)"
 
-menu "E-Bike - Atuadores (opcoes extras)"
+        comment "LED KY-016 (canal verde) comandado por PWM: simula o motor"
 
-    config BIKE_MOTOR_PWM_INVERTIDO
-        bool "Inverter a saida do PWM do motor (LED ativo-baixo, anodo comum)"
-        default n
-        help
-            Marque se o LED acende com o pino em nivel BAIXO (anodo comum).
-            Com isso duty 0 = apagado e duty 100 = brilho maximo, como num
-            motor real. Nao muda a logica do firmware, so a polaridade
-            eletrica da saida.
+        config BIKE_GPIO_MOTOR_PWM
+            int "GPIO do PWM do motor (KY-016, canal verde)"
+            range 0 33
+            default 22
+            help
+                Finalidade: pino de saida do PWM (LEDC, canal 0) que simula o
+                motor de assistencia.
+                Valores: GPIO 0 a 33 (34 a 39 sao somente entrada). Devem ser
+                evitados os pinos de strapping (0, 2, 5, 12, 15), os da flash
+                (6 a 11) e os do console (1 e 3).
+                Padrao: 22, decisao de projeto (pino de saida que nao e de
+                strapping, da flash nem do console).
+                Ajuste: alterar quando o LED for ligado a outro pino.
+                Efeito: pino coincidente com outro atuador ou sensor impede a
+                compilacao (_Static_assert em actuators.c e main.c).
+                Relacao: BIKE_GPIO_RELE_CARREGADOR, BIKE_GPIO_ALERTA e os
+                pinos dos sensores (verificacao de repeticao).
+
+        config BIKE_MOTOR_PWM_INVERTIDO
+            bool "Saida PWM do motor invertida (LED de anodo comum)"
+            default n
+            help
+                Finalidade: inverte eletricamente a saida PWM do motor, para
+                LED que acende com o pino em nivel baixo (anodo comum).
+                Valores: marcado = saida invertida; desmarcado = saida
+                direta. Em ambos os casos, duty 0 % mantem o LED apagado e
+                100 % produz o brilho maximo, como em um motor real.
+                Padrao: desmarcado (LED de catodo comum). O LED validado em
+                bancada e de anodo comum e exige marcar a opcao.
+                Ajuste: com o firmware em execucao e a assistencia inativa,
+                o LED deve permanecer apagado; se acender, inverter esta
+                opcao.
+                Efeito: valor incorreto inverte o brilho (LED aceso com o
+                motor parado). A logica do firmware nao muda; apenas a
+                polaridade eletrica.
+                Relacao: ACT_MOTOR_INVERTIDO (actuators_private.h), campo
+                flags.output_invert do canal LEDC. Os testes leem o duty no
+                registrador do LEDC e nao detectam um valor incorreto.
+
+        config BIKE_MOTOR_PWM_FREQ_HZ
+            int "Frequencia do PWM do motor (Hz)"
+            range 100 40000
+            default 5000
+            help
+                Finalidade: frequencia do PWM que comanda o motor simulado.
+                Valores: 100 a 40000 Hz. Com a resolucao fixa de 10 bits
+                (ACTUATORS_MOTOR_PWM_BITS) e o relogio de 80 MHz do LEDC,
+                toda a faixa e atendida (a 40 kHz restam 2000 contagens por
+                periodo, acima de 1024).
+                Padrao: 5000 Hz, decisao de projeto: frequencia sem
+                cintilacao perceptivel no LED.
+                Ajuste: em um motor real, usar frequencia acima de 20 kHz
+                (fora da faixa audivel), respeitando o limite do driver de
+                potencia.
+                Efeito: frequencias baixas tornam a cintilacao visivel. Uma
+                combinacao frequencia x resolucao inviavel faz
+                ledc_timer_config falhar; actuators_init retorna erro e a
+                partida aborta (ESP_ERROR_CHECK em app_main).
+                Relacao: ACTUATORS_MOTOR_PWM_BITS (actuators.h); o teste
+                [hw] do actuators aguarda 2 ticks antes de ler o duty, o que
+                cobre um periodo completo ate a frequencia minima (100 Hz).
+
+    endmenu
+
+    menu "Alerta local"
+
+        comment "Buzzer ativo KY-012: soa com nivel alto no pino"
+
+        config BIKE_GPIO_ALERTA
+            int "GPIO do alerta local (KY-012)"
+            range 0 33
+            default 21
+            help
+                Finalidade: pino de saida que aciona o buzzer de alerta
+                local (comandado pela Task Assistencia).
+                Valores: GPIO 0 a 33 (34 a 39 sao somente entrada). Devem ser
+                evitados os pinos de strapping (0, 2, 5, 12, 15), os da flash
+                (6 a 11) e os do console (1 e 3). O buzzer soa com nivel alto.
+                Padrao: 21, decisao de projeto (pino de saida que nao e de
+                strapping, da flash nem do console).
+                Ajuste: alterar quando o buzzer for ligado a outro pino.
+                Efeito: pino coincidente com outro atuador ou sensor impede a
+                compilacao (_Static_assert em actuators.c e main.c).
+                Relacao: BIKE_GPIO_RELE_CARREGADOR, BIKE_GPIO_MOTOR_PWM e os
+                pinos dos sensores (verificacao de repeticao); testes da Task
+                Assistencia (PIN_ALERTA em test_task_assistencia.c).
+
+    endmenu
 
 endmenu
