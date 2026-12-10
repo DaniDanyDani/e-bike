@@ -1,0 +1,3 @@
+# Só para o app de teste: o menu do Unity lê a UART por polling e
+# monopoliza a CPU 0, então a IDLE0 não alimenta o watchdog.
+CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU0=n
